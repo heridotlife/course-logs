@@ -13,7 +13,11 @@ permissions:
 jobs:
   test:
     timeout-minutes: 60
-    runs-on: ubuntu-latest
+    # Pinned, NOT ubuntu-latest: GitHub rolls ubuntu-latest to new LTS releases
+    # mid-schedule (26.04 landed 2026-12-10). Playwright's `--with-deps` apt list
+    # only knows distros it was built for, so a surprise rollout breaks browser
+    # install before a single test runs (issue #68). Pin → bump deliberately.
+    runs-on: ubuntu-24.04
 
     strategy:
       fail-fast: false
@@ -49,7 +53,17 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install Playwright browsers
+        id: playwright_install
+        # Browser download + apt-deps hit CDN/mirrors; a transient failure here
+        # wastes the whole run (issue #68). Mark soft-fail, retry once below.
+        continue-on-error: true
         run: pnpm exec playwright install --with-deps chromium
+
+      - name: Retry browser install on failure
+        if: steps.playwright_install.outcome == 'failure'
+        run: |
+          sleep 15
+          pnpm exec playwright install --with-deps chromium
 
       - name: Build project
         run: pnpm run build
@@ -62,6 +76,7 @@ jobs:
           CI: true
 
       - name: Update snapshots if missing
+        id: snapshot_update
         if: steps.playwright_test.outcome == 'failure'
         run: |
           # Check if failure was due to missing snapshots
@@ -73,14 +88,17 @@ jobs:
             exit 1
           fi
 
+      # Only re-run when snapshots were actually (re)generated. Previously this
+      # fired on ANY first-pass failure, so a genuinely broken build could pass
+      # on the second attempt and the job went green (issue #68 masking).
       - name: Re-run tests after snapshot update
-        if: steps.playwright_test.outcome == 'failure'
+        if: steps.snapshot_update.outcome == 'success'
         run: pnpm exec playwright test --project=${{ matrix.project }}
         env:
           CI: true
 
       - name: Upload generated snapshots
-        if: steps.playwright_test.outcome == 'failure'
+        if: steps.snapshot_update.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: snapshots-${{ matrix.project }}
@@ -143,7 +161,7 @@ jobs:
 
   performance:
     timeout-minutes: 30
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # pinned — see note in `test` job (issue #68)
 
     steps:
       - uses: actions/checkout@v7
@@ -205,7 +223,7 @@ jobs:
 
   accessibility:
     timeout-minutes: 20
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # pinned — see note in `test` job (issue #68)
 
     steps:
       - uses: actions/checkout@v7

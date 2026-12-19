@@ -308,7 +308,14 @@ test.describe('Advanced Accessibility Features', () => {
       await expect(modal).toBeVisible();
 
       // Try valid credits (3)
-      await modal.locator('#course-credits-input').fill('3');
+      const creditsInput = modal.locator('#course-credits-input');
+      await creditsInput.fill('3');
+      // x-model.number writes newCourse.credits asynchronously on `input`.
+      // Clicking Save before Alpine has processed that event reads the stale
+      // value (9) → validation fails → modal never closes. The :aria-invalid
+      // binding derives from the same reactive state, so waiting for it to
+      // clear proves Alpine consumed the new value (issue #68 flake).
+      await expect(creditsInput).not.toHaveAttribute('aria-invalid', 'true');
       await saveButton.click();
       await page.waitForTimeout(500);
 
