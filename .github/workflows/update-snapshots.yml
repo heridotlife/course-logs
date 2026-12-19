@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   update-linux-snapshots:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # pinned — must match test workflows so baselines render identically (issue #68)
     timeout-minutes: 30
 
     steps:
@@ -44,7 +44,12 @@ jobs:
 
       - name: Check for snapshot changes
         id: check_changes
+        # `git diff` ignores UNTRACKED files. First-ever Linux baselines are
+        # untracked, so the old check reported has_changes=false and never
+        # committed them — CI regenerated + discarded them every run (issue #68).
+        # `git add -N` (intent-to-add) makes untracked files visible to diff.
         run: |
+          git add -N tests/comprehensive.spec.js-snapshots/
           if git diff --quiet tests/comprehensive.spec.js-snapshots/; then
             echo "has_changes=false" >> $GITHUB_OUTPUT
           else
