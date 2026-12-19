@@ -62,7 +62,9 @@ jobs:
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
           git add tests/comprehensive.spec.js-snapshots/*-linux.png
-          git commit -m "chore: update Linux visual regression snapshots [skip ci]"
+          # No [skip ci]: a baseline change MUST be verified by the test
+          # workflows, otherwise a bad regen ships silently.
+          git commit -m "chore: update Linux visual regression snapshots"
           git push
 
       - name: No changes detected
