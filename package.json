@@ -35,7 +35,7 @@
     "alpinejs": "3.17.5"
   },
   "devDependencies": {
-    "@playwright/test": "1.64.1",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/cli": "4.3.4",
     "esbuild": "0.28.2",
     "http-server": "14.1.1",
